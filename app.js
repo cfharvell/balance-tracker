@@ -27,6 +27,7 @@ const balancesGrid = document.getElementById("balancesGrid");
 let balancesUnsubscribe = null;
 let transactionsUnsubscribe = null;
 let currentBalanceId = null;
+const tileUnsubscribers = new Map();
 
 // ------------------------------------
 // GOOGLE SIGN IN
@@ -50,6 +51,12 @@ signOutBtn.addEventListener("click", async () => {
 
 onAuthStateChanged(auth, user => {
 
+ for (const unsubscribe of tileUnsubscribers.values()) {
+        unsubscribe();
+    }
+
+    tileUnsubscribers.clear();
+    
     if (balancesUnsubscribe) {
         balancesUnsubscribe();
         balancesUnsubscribe = null;
@@ -76,6 +83,7 @@ onAuthStateChanged(auth, user => {
     }
 });
 
+
 // ------------------------------------
 // LOAD BALANCES
 // ------------------------------------
@@ -87,6 +95,18 @@ function loadBalances() {
     balancesUnsubscribe = onSnapshot(balancesRef, snapshot => {
 
         balancesGrid.innerHTML = "";
+
+        const currentIds = new Set(
+            snapshot.docs.map(balanceDoc => balanceDoc.id)
+        );
+
+        // Remove listeners for deleted balances
+        for (const [id, unsubscribe] of tileUnsubscribers) {
+            if (!currentIds.has(id)) {
+                unsubscribe();
+                tileUnsubscribers.delete(id);
+            }
+        }
 
         if (snapshot.empty) {
             balancesGrid.innerHTML = `
@@ -104,7 +124,17 @@ function loadBalances() {
             const balance = balanceDoc.data();
             const balanceId = balanceDoc.id;
 
-            loadBalanceTile(balanceId, balance.name);
+
+if (!tileUnsubscribers.has(balanceId)) {
+    loadBalanceTile(balanceId, balance.name);
+} else {
+    const tile = document.getElementById("tile-" + balanceId);
+
+    if (tile) {
+        tile.querySelector("h3").textContent = balance.name;
+    }
+}
+            
 
         });
 
@@ -126,7 +156,7 @@ function loadBalanceTile(balanceId, name) {
         "transactions"
     );
 
-    onSnapshot(transactionsRef, snapshot => {
+    const unsubscribe = onSnapshot(transactionsRef, snapshot => {
 
         let total = 0;
 
@@ -180,23 +210,28 @@ function loadBalanceTile(balanceId, name) {
 
         tile.querySelector("h3").textContent = name;
 
-        tile.addEventListener("click", () => {
+        tile.onclick = () => {
             openBalance(balanceId, name);
-        });
+        };
 
-        tile.querySelector(".edit-tile-btn").addEventListener("click", event => {
+        tile.querySelector(".edit-tile-btn").onclick = event => {
             event.stopPropagation();
             editBalanceName(balanceId, name);
-        });
+        };
 
-        tile.querySelector(".delete-tile-btn").addEventListener("click", event => {
+        tile.querySelector(".delete-tile-btn").onclick = event => {
             event.stopPropagation();
             deleteBalance(balanceId, name);
-        });
+        };
 
+    }, error => {
+        console.error("Unable to load balance:", error);
     });
 
+    tileUnsubscribers.set(balanceId, unsubscribe);
+
 }
+
 
 // ------------------------------------
 // CURRENCY FORMATTING
