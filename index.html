@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balance Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+    <h1>Balance Tracker</h1>
+    <button id="signOutBtn" class="secondary-btn" style="display:none;">
+        Sign out
+    </button>
+</header>
+
+<main class="container">
+
+    <section id="loginSection" class="login-section">
+        <h2>Welcome</h2>
+        <p>Sign in to access your balances.</p>
+        <button id="signInBtn" class="primary-btn">
+            Sign in with Google
+        </button>
+    </section>
+
+    <section id="appSection" style="display:none;">
+
+        <div class="dashboard-header">
+            <div>
+                <h2>My Balances</h2>
+                <p>Keep track of your account balances.</p>
+            </div>
+            <button id="addBalanceBtn" class="primary-btn">
+                + New Balance
+            </button>
+        </div>
+
+        <div id="balancesGrid" class="balances-grid"></div>
+
+    </section>
+
+</main>
+
+<script type="module" src="app.js"></script>
+
+</body>
+</html>
