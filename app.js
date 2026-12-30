@@ -27,23 +27,37 @@ const balancesGrid = document.getElementById("balancesGrid");
 let balancesUnsubscribe = null;
 let transactionsUnsubscribe = null;
 let currentBalanceId = null;
+
 const tileUnsubscribers = new Map();
+const balanceNames = new Map();
+
 
 // ------------------------------------
 // GOOGLE SIGN IN
 // ------------------------------------
 
 signInBtn.addEventListener("click", async () => {
+
     try {
         await signInWithPopup(auth, googleProvider);
+
     } catch (error) {
         alert("Sign-in failed: " + error.message);
     }
+
 });
 
 signOutBtn.addEventListener("click", async () => {
-    await signOut(auth);
+
+    try {
+        await signOut(auth);
+
+    } catch (error) {
+        alert("Sign-out failed: " + error.message);
+    }
+
 });
+
 
 // ------------------------------------
 // AUTHENTICATION STATE
@@ -51,12 +65,14 @@ signOutBtn.addEventListener("click", async () => {
 
 onAuthStateChanged(auth, user => {
 
- for (const unsubscribe of tileUnsubscribers.values()) {
+    // Stop existing listeners
+    for (const unsubscribe of tileUnsubscribers.values()) {
         unsubscribe();
     }
 
     tileUnsubscribers.clear();
-    
+    balanceNames.clear();
+
     if (balancesUnsubscribe) {
         balancesUnsubscribe();
         balancesUnsubscribe = null;
@@ -69,7 +85,20 @@ onAuthStateChanged(auth, user => {
 
     currentBalanceId = null;
 
+    // Reset the dashboard
+    balancesGrid.innerHTML = "";
+    balancesGrid.style.display = "grid";
+
+    document.querySelector(".dashboard-header").style.display = "flex";
+
+    const detailSection = document.getElementById("detailSection");
+
+    if (detailSection) {
+        detailSection.style.display = "none";
+    }
+
     if (user) {
+
         loginSection.style.display = "none";
         appSection.style.display = "block";
         signOutBtn.style.display = "block";
@@ -77,10 +106,13 @@ onAuthStateChanged(auth, user => {
         loadBalances();
 
     } else {
+
         loginSection.style.display = "block";
         appSection.style.display = "none";
         signOutBtn.style.display = "none";
+
     }
+
 });
 
 
@@ -100,18 +132,25 @@ function loadBalances() {
 
         // Remove listeners and tiles for deleted balances
         for (const [id, unsubscribe] of tileUnsubscribers) {
+
             if (!currentIds.has(id)) {
+
                 unsubscribe();
                 tileUnsubscribers.delete(id);
+                balanceNames.delete(id);
 
                 const tile = document.getElementById("tile-" + id);
+
                 if (tile) {
                     tile.remove();
                 }
+
             }
+
         }
 
         if (snapshot.empty) {
+
             balancesGrid.innerHTML = `
                 <div class="empty-message">
                     You haven't created any balances yet.
@@ -119,11 +158,14 @@ function loadBalances() {
                     Click "+ New Balance" to get started.
                 </div>
             `;
+
             return;
+
         }
 
-        // Remove the empty-state message if present
+        // Remove empty-state message
         const emptyMessage = balancesGrid.querySelector(".empty-message");
+
         if (emptyMessage) {
             emptyMessage.remove();
         }
@@ -133,21 +175,31 @@ function loadBalances() {
             const balance = balanceDoc.data();
             const balanceId = balanceDoc.id;
 
+            // Keep the latest name available to tile functions
+            balanceNames.set(balanceId, balance.name);
+
             if (!tileUnsubscribers.has(balanceId)) {
-                loadBalanceTile(balanceId, balance.name);
+
+                loadBalanceTile(balanceId);
+
             } else {
+
                 const tile = document.getElementById("tile-" + balanceId);
 
                 if (tile) {
                     tile.querySelector("h3").textContent = balance.name;
                 }
+
             }
 
         });
 
     }, error => {
+
         alert("Unable to load balances: " + error.message);
+
     });
+
 }
 
 
@@ -155,7 +207,7 @@ function loadBalances() {
 // LOAD INDIVIDUAL BALANCE TILE
 // ------------------------------------
 
-function loadBalanceTile(balanceId, name) {
+function loadBalanceTile(balanceId) {
 
     const transactionsRef = collection(
         db,
@@ -179,6 +231,8 @@ function loadBalanceTile(balanceId, name) {
             }
 
         });
+
+        const name = balanceNames.get(balanceId) || "Balance";
 
         let tile = document.getElementById("tile-" + balanceId);
 
@@ -219,21 +273,35 @@ function loadBalanceTile(balanceId, name) {
         tile.querySelector("h3").textContent = name;
 
         tile.onclick = () => {
-            openBalance(balanceId, name);
+            openBalance(balanceId);
         };
 
         tile.querySelector(".edit-tile-btn").onclick = event => {
+
             event.stopPropagation();
-            editBalanceName(balanceId, name);
+
+            editBalanceName(
+                balanceId,
+                balanceNames.get(balanceId)
+            );
+
         };
 
         tile.querySelector(".delete-tile-btn").onclick = event => {
+
             event.stopPropagation();
-            deleteBalance(balanceId, name);
+
+            deleteBalance(
+                balanceId,
+                balanceNames.get(balanceId)
+            );
+
         };
 
     }, error => {
+
         console.error("Unable to load balance:", error);
+
     });
 
     tileUnsubscribers.set(balanceId, unsubscribe);
@@ -254,6 +322,7 @@ function formatCurrency(cents) {
 
 }
 
+
 // ------------------------------------
 // CREATE NEW BALANCE
 // ------------------------------------
@@ -272,10 +341,13 @@ addBalanceBtn.addEventListener("click", async () => {
         });
 
     } catch (error) {
+
         alert("Unable to create balance: " + error.message);
+
     }
 
 });
+
 
 // ------------------------------------
 // EDIT BALANCE NAME
@@ -294,10 +366,13 @@ async function editBalanceName(balanceId, oldName) {
         });
 
     } catch (error) {
+
         alert("Unable to rename balance: " + error.message);
+
     }
 
 }
+
 
 // ------------------------------------
 // DELETE BALANCE AND TRANSACTIONS
@@ -329,18 +404,23 @@ async function deleteBalance(balanceId, name) {
         await deleteDoc(doc(db, "balances", balanceId));
 
     } catch (error) {
+
         alert("Unable to delete balance: " + error.message);
+
     }
 
 }
+
 
 // ------------------------------------
 // OPEN BALANCE
 // ------------------------------------
 
-function openBalance(balanceId, name) {
+function openBalance(balanceId) {
 
     currentBalanceId = balanceId;
+
+    const name = balanceNames.get(balanceId) || "Balance";
 
     if (transactionsUnsubscribe) {
         transactionsUnsubscribe();
@@ -361,6 +441,7 @@ function openBalance(balanceId, name) {
     detailSection.style.display = "block";
 
     balancesGrid.style.display = "none";
+
     document.querySelector(".dashboard-header").style.display = "none";
 
     detailSection.innerHTML = `
@@ -395,7 +476,9 @@ function openBalance(balanceId, name) {
         currentBalanceId = null;
 
         detailSection.style.display = "none";
+
         balancesGrid.style.display = "grid";
+
         document.querySelector(".dashboard-header").style.display = "flex";
 
     });
@@ -411,6 +494,7 @@ function openBalance(balanceId, name) {
     loadTransactions(balanceId);
 
 }
+
 
 // ------------------------------------
 // ADD TRANSACTION
@@ -431,8 +515,11 @@ async function addTransaction(balanceId, type) {
     const amount = Number(amountInput.replace(/[$,\s]/g, ""));
 
     if (!Number.isFinite(amount) || amount <= 0) {
+
         alert("Please enter a valid positive amount.");
+
         return;
+
     }
 
     const amountCents = Math.round(amount * 100);
@@ -450,10 +537,13 @@ async function addTransaction(balanceId, type) {
         );
 
     } catch (error) {
+
         alert("Unable to add transaction: " + error.message);
+
     }
 
 }
+
 
 // ------------------------------------
 // LOAD TRANSACTIONS
@@ -510,7 +600,15 @@ function loadTransactions(balanceId) {
 
         }
 
-        transactions.reverse();
+        // Sort newest transactions first
+        transactions.sort((a, b) => {
+
+            const timeA = a.createdAt?.toMillis?.() || 0;
+            const timeB = b.createdAt?.toMillis?.() || 0;
+
+            return timeB - timeA;
+
+        });
 
         transactions.forEach(transaction => {
 
@@ -571,10 +669,13 @@ function loadTransactions(balanceId) {
         });
 
     }, error => {
+
         alert("Unable to load transactions: " + error.message);
+
     });
 
 }
+
 
 // ------------------------------------
 // EDIT TRANSACTION
@@ -599,8 +700,11 @@ async function editTransaction(balanceId, transaction) {
     const amount = Number(amountInput.replace(/[$,\s]/g, ""));
 
     if (!Number.isFinite(amount) || amount <= 0) {
+
         alert("Please enter a valid positive amount.");
+
         return;
+
     }
 
     try {
@@ -614,10 +718,13 @@ async function editTransaction(balanceId, transaction) {
         );
 
     } catch (error) {
+
         alert("Unable to edit transaction: " + error.message);
+
     }
 
 }
+
 
 // ------------------------------------
 // DELETE TRANSACTION
@@ -634,7 +741,9 @@ async function deleteTransaction(balanceId, transactionId) {
         );
 
     } catch (error) {
+
         alert("Unable to delete transaction: " + error.message);
+
     }
 
 }
