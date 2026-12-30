@@ -94,17 +94,20 @@ function loadBalances() {
 
     balancesUnsubscribe = onSnapshot(balancesRef, snapshot => {
 
-        balancesGrid.innerHTML = "";
-
         const currentIds = new Set(
             snapshot.docs.map(balanceDoc => balanceDoc.id)
         );
 
-        // Remove listeners for deleted balances
+        // Remove listeners and tiles for deleted balances
         for (const [id, unsubscribe] of tileUnsubscribers) {
             if (!currentIds.has(id)) {
                 unsubscribe();
                 tileUnsubscribers.delete(id);
+
+                const tile = document.getElementById("tile-" + id);
+                if (tile) {
+                    tile.remove();
+                }
             }
         }
 
@@ -119,22 +122,26 @@ function loadBalances() {
             return;
         }
 
+        // Remove the empty-state message if present
+        const emptyMessage = balancesGrid.querySelector(".empty-message");
+        if (emptyMessage) {
+            emptyMessage.remove();
+        }
+
         snapshot.forEach(balanceDoc => {
 
             const balance = balanceDoc.data();
             const balanceId = balanceDoc.id;
 
+            if (!tileUnsubscribers.has(balanceId)) {
+                loadBalanceTile(balanceId, balance.name);
+            } else {
+                const tile = document.getElementById("tile-" + balanceId);
 
-if (!tileUnsubscribers.has(balanceId)) {
-    loadBalanceTile(balanceId, balance.name);
-} else {
-    const tile = document.getElementById("tile-" + balanceId);
-
-    if (tile) {
-        tile.querySelector("h3").textContent = balance.name;
-    }
-}
-            
+                if (tile) {
+                    tile.querySelector("h3").textContent = balance.name;
+                }
+            }
 
         });
 
@@ -142,6 +149,7 @@ if (!tileUnsubscribers.has(balanceId)) {
         alert("Unable to load balances: " + error.message);
     });
 }
+
 
 // ------------------------------------
 // LOAD INDIVIDUAL BALANCE TILE
