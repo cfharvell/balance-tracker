@@ -246,10 +246,11 @@ function loadBalanceTile(balanceId) {
 
         }
 
-        tile.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3></h3>
-                <div>
+       tile.innerHTML = `
+            <div>
+                <h3 style="overflow-wrap:anywhere; margin-bottom:10px;"></h3>
+
+                <div style="display:flex; gap:5px; margin-bottom:18px;">
                     <button class="edit-tile-btn secondary-btn"
                         style="padding:5px 8px; font-size:12px;">
                         Edit
