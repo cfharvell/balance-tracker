@@ -175,7 +175,6 @@ function loadBalances() {
             const balance = balanceDoc.data();
             const balanceId = balanceDoc.id;
 
-            // Keep the latest name available to tile functions
             balanceNames.set(balanceId, balance.name);
 
             if (!tileUnsubscribers.has(balanceId)) {
@@ -188,6 +187,17 @@ function loadBalances() {
 
                 if (tile) {
                     tile.querySelector("h3").textContent = balance.name;
+                }
+
+            }
+
+            // Update the account heading if it is currently open
+            if (currentBalanceId === balanceId) {
+
+                const detailTitle = document.getElementById("detailTitle");
+
+                if (detailTitle) {
+                    detailTitle.textContent = balance.name;
                 }
 
             }
@@ -246,56 +256,50 @@ function loadBalanceTile(balanceId) {
 
         }
 
-       tile.innerHTML = `
-            <div>
-                <h3 style="overflow-wrap:anywhere; margin-bottom:10px;"></h3>
+        tile.innerHTML = `
+            <h3 style="overflow-wrap:anywhere; margin:0 0 18px;"></h3>
 
-                <div style="display:flex; gap:5px; margin-bottom:18px;">
-                    <button class="edit-tile-btn secondary-btn"
-                        style="padding:5px 8px; font-size:12px;">
-                        Edit
-                    </button>
-                    <button class="delete-tile-btn secondary-btn"
-                        style="padding:5px 8px; font-size:12px;">
-                        Delete
-                    </button>
-                </div>
-            </div>
-
-            <div class="balance-amount">
+            <div class="balance-amount" style="margin-bottom:20px;">
                 ${formatCurrency(total)}
             </div>
 
-            <p style="color:#888; font-size:13px; margin-bottom:0;">
-                ${snapshot.size} transactions
-            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+
+                <button class="increase-tile-btn primary-btn"
+                    style="padding:7px 12px; font-size:13px;">
+                    + Increase
+                </button>
+
+                <button class="decrease-tile-btn secondary-btn"
+                    style="padding:7px 12px; font-size:13px;">
+                    − Decrease
+                </button>
+
+            </div>
         `;
 
         tile.querySelector("h3").textContent = name;
 
+        // Clicking the tile opens the account
         tile.onclick = () => {
             openBalance(balanceId);
         };
 
-        tile.querySelector(".edit-tile-btn").onclick = event => {
+        // Increase directly from the dashboard
+        tile.querySelector(".increase-tile-btn").onclick = event => {
 
             event.stopPropagation();
 
-            editBalanceName(
-                balanceId,
-                balanceNames.get(balanceId)
-            );
+            addTransaction(balanceId, "increase");
 
         };
 
-        tile.querySelector(".delete-tile-btn").onclick = event => {
+        // Decrease directly from the dashboard
+        tile.querySelector(".decrease-tile-btn").onclick = event => {
 
             event.stopPropagation();
 
-            deleteBalance(
-                balanceId,
-                balanceNames.get(balanceId)
-            );
+            addTransaction(balanceId, "decrease");
 
         };
 
@@ -356,7 +360,7 @@ addBalanceBtn.addEventListener("click", async () => {
 
 async function editBalanceName(balanceId, oldName) {
 
-    const newName = prompt("Enter the new name:", oldName);
+    const newName = prompt("Enter the new account name:", oldName);
 
     if (!newName || !newName.trim()) return;
 
@@ -404,6 +408,28 @@ async function deleteBalance(balanceId, name) {
 
         await deleteDoc(doc(db, "balances", balanceId));
 
+        // Return to dashboard after successful deletion
+        if (currentBalanceId === balanceId) {
+
+            if (transactionsUnsubscribe) {
+                transactionsUnsubscribe();
+                transactionsUnsubscribe = null;
+            }
+
+            currentBalanceId = null;
+
+            const detailSection = document.getElementById("detailSection");
+
+            if (detailSection) {
+                detailSection.style.display = "none";
+            }
+
+            balancesGrid.style.display = "grid";
+
+            document.querySelector(".dashboard-header").style.display = "flex";
+
+        }
+
     } catch (error) {
 
         alert("Unable to delete balance: " + error.message);
@@ -446,7 +472,9 @@ function openBalance(balanceId) {
     document.querySelector(".dashboard-header").style.display = "none";
 
     detailSection.innerHTML = `
-        <button id="backBtn" class="secondary-btn">← Back to balances</button>
+        <button id="backBtn" class="secondary-btn">
+            ← Back to balances
+        </button>
 
         <h2 id="detailTitle"></h2>
 
@@ -455,18 +483,41 @@ function openBalance(balanceId) {
             <div id="detailTotal" class="balance-amount">$0.00</div>
         </div>
 
+        <h3>Account Management</h3>
+
         <div style="display:flex; gap:10px; margin-bottom:25px; flex-wrap:wrap;">
-           <button id="addSpendBtn" class="primary-btn">+ Increase</button>
-           <button id="addPaymentBtn" class="secondary-btn">+ Decrease</button>
+
+            <button id="editAccountBtn" class="secondary-btn">
+                Edit Account Name
+            </button>
+
+            <button id="deleteAccountBtn" class="secondary-btn">
+                Delete Account
+            </button>
+
+            <button id="addIncreaseBtn" class="primary-btn">
+                + Increase Balance
+            </button>
+
+            <button id="addDecreaseBtn" class="secondary-btn">
+                − Decrease Balance
+            </button>
+
         </div>
 
-        <h3>Transactions</h3>
+        <h3>
+            Transactions
+            <span id="transactionCount"
+                style="font-size:14px; font-weight:normal; color:#888;">
+            </span>
+        </h3>
 
         <div id="transactionsList"></div>
     `;
 
     document.getElementById("detailTitle").textContent = name;
 
+    // Return to dashboard
     document.getElementById("backBtn").addEventListener("click", () => {
 
         if (transactionsUnsubscribe) {
@@ -484,11 +535,33 @@ function openBalance(balanceId) {
 
     });
 
-    document.getElementById("addSpendBtn").addEventListener("click", () => {
+    // Edit account name
+    document.getElementById("editAccountBtn").addEventListener("click", () => {
+
+        editBalanceName(
+            balanceId,
+            balanceNames.get(balanceId)
+        );
+
+    });
+
+    // Delete account
+    document.getElementById("deleteAccountBtn").addEventListener("click", () => {
+
+        deleteBalance(
+            balanceId,
+            balanceNames.get(balanceId)
+        );
+
+    });
+
+    // Increase balance
+    document.getElementById("addIncreaseBtn").addEventListener("click", () => {
         addTransaction(balanceId, "increase");
     });
 
-    document.getElementById("addPaymentBtn").addEventListener("click", () => {
+    // Decrease balance
+    document.getElementById("addDecreaseBtn").addEventListener("click", () => {
         addTransaction(balanceId, "decrease");
     });
 
@@ -504,7 +577,9 @@ function openBalance(balanceId) {
 async function addTransaction(balanceId, type) {
 
     const description = prompt(
-        type === "increase" ? "Description of increase:" : "Description of decrease"
+        type === "increase"
+            ? "Description of increase:"
+            : "Description of decrease:"
     );
 
     if (!description || !description.trim()) return;
@@ -584,6 +659,9 @@ function loadTransactions(balanceId) {
 
         document.getElementById("detailTotal").textContent =
             formatCurrency(total);
+
+        document.getElementById("transactionCount").textContent =
+            `(${transactions.length})`;
 
         const list = document.getElementById("transactionsList");
 
