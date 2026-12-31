@@ -224,7 +224,7 @@ function loadBalanceTile(balanceId) {
 
             const transaction = transactionDoc.data();
 
-            if (transaction.type === "increase") {
+            if (transaction.type === "spend") {
                 total += transaction.amountCents;
             } else {
                 total -= transaction.amountCents;
@@ -484,7 +484,7 @@ function openBalance(balanceId) {
     });
 
     document.getElementById("addSpendBtn").addEventListener("click", () => {
-        addTransaction(balanceId, "increase");
+        addTransaction(balanceId, "spend");
     });
 
     document.getElementById("addPaymentBtn").addEventListener("click", () => {
@@ -503,7 +503,7 @@ function openBalance(balanceId) {
 async function addTransaction(balanceId, type) {
 
     const description = prompt(
-        type === "increase" ? "What was the increase?" : "Payment description:"
+        type === "spend" ? "What was the spend?" : "Payment description:"
     );
 
     if (!description || !description.trim()) return;
