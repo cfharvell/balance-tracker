@@ -224,7 +224,7 @@ function loadBalanceTile(balanceId) {
 
             const transaction = transactionDoc.data();
 
-            if (transaction.type === "spend") {
+            if (transaction.type === "increase") {
                 total += transaction.amountCents;
             } else {
                 total -= transaction.amountCents;
@@ -455,8 +455,8 @@ function openBalance(balanceId) {
         </div>
 
         <div style="display:flex; gap:10px; margin-bottom:25px; flex-wrap:wrap;">
-            <button id="addSpendBtn" class="primary-btn">+ Add Spend</button>
-            <button id="addPaymentBtn" class="secondary-btn">+ Add Payment</button>
+           <button id="addSpendBtn" class="primary-btn">+ Increase</button>
+           <button id="addPaymentBtn" class="secondary-btn">+ Decrease</button>
         </div>
 
         <h3>Transactions</h3>
@@ -484,11 +484,11 @@ function openBalance(balanceId) {
     });
 
     document.getElementById("addSpendBtn").addEventListener("click", () => {
-        addTransaction(balanceId, "spend");
+        addTransaction(balanceId, "increase");
     });
 
     document.getElementById("addPaymentBtn").addEventListener("click", () => {
-        addTransaction(balanceId, "payment");
+        addTransaction(balanceId, "decrease");
     });
 
     loadTransactions(balanceId);
@@ -503,7 +503,7 @@ function openBalance(balanceId) {
 async function addTransaction(balanceId, type) {
 
     const description = prompt(
-        type === "spend" ? "What was the spend?" : "Payment description:"
+        type === "increase" ? "Description of increase:" : "Description of decrease"
     );
 
     if (!description || !description.trim()) return;
@@ -568,7 +568,7 @@ function loadTransactions(balanceId) {
 
             const data = transactionDoc.data();
 
-            if (data.type === "spend") {
+            if (data.type === "increase") {
                 total += data.amountCents;
             } else {
                 total -= data.amountCents;
@@ -618,7 +618,7 @@ function loadTransactions(balanceId) {
             row.style.marginBottom = "10px";
             row.style.minHeight = "auto";
 
-            const amount = transaction.type === "spend"
+            const amount = transaction.type === "increase"
                 ? transaction.amountCents
                 : -transaction.amountCents;
 
@@ -630,7 +630,7 @@ function loadTransactions(balanceId) {
                             style="font-weight:600; overflow-wrap:anywhere;"></div>
 
                         <div style="font-size:12px; color:#888; margin-top:5px;">
-                            ${transaction.type === "spend" ? "Spend" : "Payment"}
+                            ${transaction.type === "increase" ? "Increase" : "Decrease"}
                         </div>
                     </div>
 
