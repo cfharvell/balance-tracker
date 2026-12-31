@@ -503,7 +503,7 @@ function openBalance(balanceId) {
 async function addTransaction(balanceId, type) {
 
     const description = prompt(
-        type === "spend" ? "What was the spend?" : "Payment description:"
+        type === "increase" ? "What was the increase?" : "Payment description:"
     );
 
     if (!description || !description.trim()) return;
